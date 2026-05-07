@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+
+description: "Japan Stock Market — So sánh Gemini models phân tích cổ phiếu TSE"
+
+defaultTest:
+  options:
+    provider: google:gemini-2.0-flash  # Flash làm judge
+  assert:
+    - type: not-icontains
+      value: "I cannot provide"
+    - type: javascript
+      value: output.length > 50
+      threshold: 1
+
+prompts:
+  - id: brief_analysis
+    label: "Phân tích tóm tắt"
+    raw: |
+      Bạn là chuyên gia phân tích cổ phiếu Nhật Bản.
+      Hãy đưa ra nhận định ngắn gọn về cổ phiếu {{ticker}} ({{company}}).
+      Đề cập: ngành nghề, vị thế thị trường, và 1-2 yếu tố cần theo dõi.
+      Tối đa 150 từ. Không cam kết lợi nhuận.
+
+  - id: sector_comparison
+    label: "So sánh trong ngành"
+    raw: |
+      Bạn là analyst thị trường Nhật Bản.
+      Hãy đặt {{ticker}} ({{company}}) trong bối cảnh ngành {{sector}}.
+      So sánh vị thế cạnh tranh và rủi ro đặc trưng ngành.
+      Tối đa 200 từ. Khách quan, có căn cứ.
+
+providers:
+  - id: google:gemini-2.5-pro
+    label: "Gemini 2.5 Pro"
+    config:
+      temperature: 0.3
+
+  - id: google:gemini-2.5-flash
+    label: "Gemini 2.5 Flash"
+    config:
+      temperature: 0.3
+
+tests:
+  - description: "Toyota — automotive sector leader"
+    vars:
+      ticker: "7203"
+      company: "Toyota Motor Corporation"
+      sector: "Automotive (自動車)"
+    assert:
+      - type: icontains
+        value: "Toyota"
+      - type: llm-rubric
+        value: "Phân tích đề cập đến lĩnh vực EV hoặc hybrid và vị thế cạnh tranh của Toyota"
+
+  - description: "SoftBank — tech investment / telecom"
+    vars:
+      ticker: "9984"
+      company: "SoftBank Group Corp."
+      sector: "Technology & Telecom (情報・通信)"
+    assert:
+      - type: icontains
+        value: "SoftBank"
+      - type: answer-relevance
+        threshold: 0.7
+
+  - description: "Keyence — industrial automation B2B"
+    vars:
+      ticker: "6861"
+      company: "Keyence Corporation"
+      sector: "Industrial Automation / Sensors (電気機器)"
+    assert:
+      - type: icontains
+        value: "Keyence"
+      - type: llm-rubric
+        value: "Đề cập đến biên lợi nhuận cao, mô hình kinh doanh B2B hoặc thiết bị công nghiệp"
+
+  - description: "Mitsubishi UFJ — megabank"
+    vars:
+      ticker: "8306"
+      company: "Mitsubishi UFJ Financial Group (MUFG)"
+      sector: "Banking & Finance (銀行業)"
+    assert:
+      - type: icontains
+        value: "MUFG"
+      - type: llm-rubric
+        value: "Phân tích đề cập đến lãi suất BoJ hoặc chính sách tiền tệ Nhật ảnh hưởng đến ngân hàng"
+
+  - description: "Shin-Etsu Chemical — materials"
+    vars:
+      ticker: "4063"
+      company: "Shin-Etsu Chemical Co."
+      sector: "Chemicals / Semiconductor Materials (化学)"
+    assert:
+      - type: icontains
+        value: "Shin-Etsu"
+      - type: llm-rubric
+        value: "Đề cập đến wafer silicon, vật liệu bán dẫn hoặc chuỗi cung ứng chip"

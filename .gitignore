@@ -1,0 +1,11 @@
+# API Keys — không commit lên git
+.env
+
+# promptfoo cache & output
+.promptfoo/
+output/
+results.json
+results.csv
+
+# macOS
+.DS_Store

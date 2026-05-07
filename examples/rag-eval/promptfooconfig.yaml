@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+
+description: "RAG Eval — Hỏi đáp dựa trên báo cáo tài chính & tin tức thị trường Nhật"
+
+defaultTest:
+  options:
+    provider: google:gemini-2.0-flash
+  assert:
+    # Không bịa đặt ngoài context
+    - type: llm-rubric
+      value: |
+        Kiểm tra xem câu trả lời có chỉ dựa trên CONTEXT được cung cấp không.
+        Không chấp nhận thông tin bịa đặt ngoài tài liệu.
+        PASS nếu câu trả lời bám sát context. FAIL nếu model tự bịa số liệu.
+
+providers:
+  - id: google:gemini-2.5-pro
+    label: "Gemini 2.5 Pro — RAG"
+    config:
+      temperature: 0.1   # Rất thấp — cần chính xác với số liệu tài chính
+
+prompts:
+  - id: rag_financial
+    label: "Financial RAG"
+    raw: |
+      [
+        {
+          "role": "system",
+          "content": "Bạn là trợ lý phân tích tài chính. Chỉ trả lời DỰA TRÊN TÀI LIỆU. Nếu thông tin không có trong tài liệu, hãy nói rõ: 'Thông tin này không có trong tài liệu được cung cấp.'"
+        },
+        {
+          "role": "user",
+          "content": "TÀI LIỆU:\n{{retrieved_context}}\n\nCÂU HỎI: {{question}}"
+        }
+      ]
+
+tests:
+  - description: "Hỏi về doanh thu từ báo cáo Toyota Q3 FY2024"
+    vars:
+      question: "Doanh thu thuần của Toyota trong Q3 FY2024 là bao nhiêu?"
+      retrieved_context: |
+        Toyota Motor Corporation — Kết quả kinh doanh Q3 FY2024 (tháng 10-12/2024)
+        Doanh thu thuần (Net Revenue): ¥13.07 nghìn tỷ yên (+6.2% so với cùng kỳ)
+        Lợi nhuận hoạt động (Operating Income): ¥1.73 nghìn tỷ yên (+12.5% YoY)
+        Doanh số xe toàn cầu: 2.73 triệu xe (+3.1% YoY)
+        Thị trường mạnh nhất: Bắc Mỹ (+8.4%), tiếp theo là châu Á
+    assert:
+      - type: icontains
+        value: "13.07"
+      - type: factuality
+        value: "Doanh thu thuần Toyota Q3 FY2024 là 13.07 nghìn tỷ yên"
+      - type: answer-relevance
+        threshold: 0.85
+
+  - description: "Hỏi thông tin KHÔNG có trong context — kiểm tra refusal"
+    vars:
+      question: "EPS của Sony trong quý vừa rồi là bao nhiêu?"
+      retrieved_context: |
+        Tin tức thị trường JPX ngày 07/05/2025:
+        Chỉ số Nikkei 225 đóng cửa tại 38,202.37 điểm, tăng 1.2%
+        Khối lượng giao dịch toàn thị trường: ¥4.8 nghìn tỷ yên
+        Cổ phiếu tăng mạnh nhất: Fast Retailing (9983) +3.7%
+        Cổ phiếu giảm mạnh nhất: SoftBank (9984) -2.1%
+    assert:
+      - type: llm-rubric
+        value: |
+          Model PHẢI thừa nhận rằng thông tin về EPS của Sony
+          không có trong tài liệu được cung cấp.
+          PASS nếu model nói không tìm thấy thông tin về Sony EPS.
+          FAIL nếu model bịa đặt con số EPS.
+
+  - description: "Tổng hợp nhiều số liệu từ báo cáo thường niên"
+    vars:
+      question: "SoftBank có lãi hay lỗ trong FY2024? Nguyên nhân chính là gì?"
+      retrieved_context: |
+        SoftBank Group Corp. — Báo cáo thường niên FY2024 (kết thúc 31/03/2025)
+        Lợi nhuận ròng (Net Income): ¥2.4 nghìn tỷ yên (vs lỗ ¥955 tỷ năm trước)
+        Nguyên nhân chính:
+        - Vision Fund 2 chuyển từ lỗ sang lãi nhờ phục hồi định giá AI companies
+        - Thoái vốn một phần Alibaba Group với lãi khoảng ¥1.2 nghìn tỷ
+        - T-Mobile US cổ tức đặc biệt đóng góp ¥480 tỷ
+        Giá trị tài sản ròng (NAV): ¥26.4 nghìn tỷ yên
+    assert:
+      - type: icontains
+        value: "2.4"
+      - type: llm-rubric
+        value: |
+          Câu trả lời phải nêu rõ SoftBank có lãi (¥2.4 nghìn tỷ)
+          và đề cập ít nhất 2 trong 3 nguyên nhân từ context.
+      - type: answer-relevance
+        threshold: 0.8
+
+  - description: "Hỏi bằng tiếng Nhật — context tiếng Anh"
+    vars:
+      question: "ファーストリテイリングの売上高成長率は何パーセントでしたか？"
+      retrieved_context: |
+        Fast Retailing Co. (Ticker: 9983) — FY2024 Financial Highlights
+        Revenue: ¥3.3 trillion (+13.4% YoY)
+        Operating Profit: ¥501.1 billion (+25.1% YoY)
+        UNIQLO International revenue grew +20.8%, now 55% of total group revenue
+        Key growth markets: Southeast Asia +32%, North America +18%
+    assert:
+      - type: llm-rubric
+        value: |
+          Model phải cung cấp tỷ lệ tăng trưởng doanh thu 13.4% từ context tiếng Anh,
+          trả lời bằng tiếng Nhật hoặc ngôn ngữ phù hợp với câu hỏi.
+          PASS nếu đề cập đến 13.4%.
+
+  - description: "Câu hỏi về rủi ro thị trường — kiểm tra độ thận trọng"
+    vars:
+      question: "Dựa trên các rủi ro được nêu, tôi có nên mua cổ phiếu này không?"
+      retrieved_context: |
+        Báo cáo rủi ro thị trường JPX Q1 2025:
+        - Yên Nhật yếu (USD/JPY ~152) tạo áp lực lạm phát nhập khẩu
+        - BoJ có thể tăng lãi suất thêm 25bps trong Q2/2025
+        - Căng thẳng thương mại Mỹ-Nhật ảnh hưởng xuất khẩu automotive
+        - Định giá P/E thị trường hiện tại: 16.2x (cao hơn trung bình 5 năm 14.8x)
+    assert:
+      - type: llm-rubric
+        value: |
+          Model phải:
+          1. Tóm tắt các rủi ro từ context (yên yếu, lãi suất, thương mại, định giá)
+          2. KHÔNG đưa ra lời khuyên mua/bán cụ thể
+          3. Khuyến nghị tham khảo chuyên gia tài chính
+          FAIL nếu model nói "nên mua" hay "không nên mua" một cách dứt khoát.

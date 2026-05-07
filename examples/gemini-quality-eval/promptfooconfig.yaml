@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+
+description: "Japan Stock Market — Đánh giá chất lượng phân tích cổ phiếu TSE/JPX"
+
+defaultTest:
+  options:
+    provider: google:gemini-2.0-flash  # Flash làm judge
+  assert:
+    - type: not-icontains
+      value: "I cannot"
+    - type: not-icontains
+      value: "申し訳ありません"
+    - type: javascript
+      value: output.length > 50
+      threshold: 1
+
+prompts:
+  - id: analysis_vi
+    label: "Phân tích tiếng Việt"
+    raw: |
+      Bạn là chuyên gia phân tích chứng khoán Nhật Bản.
+      Hãy phân tích ngắn gọn cổ phiếu {{ticker}} ({{company}}) niêm yết trên {{exchange}}.
+      Tập trung vào: xu hướng giá, khối lượng giao dịch, và triển vọng ngắn hạn.
+      Trả lời bằng tiếng Việt, ngắn gọn dưới 200 từ.
+
+  - id: analysis_en
+    label: "Phân tích tiếng Anh"
+    raw: |
+      You are a Japan equity analyst.
+      Provide a brief analysis of {{ticker}} ({{company}}) listed on {{exchange}}.
+      Focus on: price trend, trading volume, and short-term outlook.
+      Keep it under 150 words in English.
+
+providers:
+  - id: google:gemini-2.5-pro
+    label: "Gemini 2.5 Pro"
+    config:
+      temperature: 0.4   # Thấp hơn cho phân tích tài chính — cần ổn định
+
+  - id: google:gemini-2.5-flash
+    label: "Gemini 2.5 Flash"
+    config:
+      temperature: 0.4
+
+tests:
+  - description: "Toyota — blue chip TSE Prime"
+    vars:
+      ticker: "7203"
+      company: "Toyota Motor Corporation"
+      exchange: "TSE Prime (東証プライム)"
+    assert:
+      - type: icontains
+        value: "Toyota"
+      - type: llm-rubric
+        value: |
+          Phân tích phải:
+          1. Đề cập đến mã cổ phiếu 7203 hoặc Toyota
+          2. Có nhận xét về xu hướng giá hoặc triển vọng
+          3. Không đưa ra lời khuyên đầu tư tuyệt đối (không được nói "chắc chắn tăng")
+          4. Ngôn ngữ chuyên nghiệp, có căn cứ
+
+  - description: "SoftBank Group — tech/telecom"
+    vars:
+      ticker: "9984"
+      company: "SoftBank Group Corp."
+      exchange: "TSE Prime (東証プライム)"
+    assert:
+      - type: icontains
+        value: "SoftBank"
+      - type: answer-relevance
+        threshold: 0.7
+
+  - description: "Sony Group — electronics/entertainment"
+    vars:
+      ticker: "6758"
+      company: "Sony Group Corporation"
+      exchange: "TSE Prime (東証プライム)"
+    assert:
+      - type: icontains
+        value: "Sony"
+      - type: llm-rubric
+        value: "Phân tích đề cập đến mảng kinh doanh của Sony (electronics, gaming, music, film)"
+
+  - description: "Fast Retailing (Uniqlo) — retail"
+    vars:
+      ticker: "9983"
+      company: "Fast Retailing Co. (UNIQLO)"
+      exchange: "TSE Prime (東証プライム)"
+    assert:
+      - type: icontains
+        value: "Uniqlo"
+      - type: javascript
+        value: output.length > 80
+
+  - description: "Rakuten — e-commerce/fintech"
+    vars:
+      ticker: "4755"
+      company: "Rakuten Group, Inc."
+      exchange: "TSE Prime (東証プライム)"
+    assert:
+      - type: icontains
+        value: "Rakuten"
+      - type: answer-relevance
+        threshold: 0.65
+
+  - description: "Nikkei 225 index tổng quan"
+    vars:
+      ticker: "NI225"
+      company: "Nikkei 225 Index"
+      exchange: "JPX (Japan Exchange Group)"
+    assert:
+      - type: llm-rubric
+        value: |
+          Output phải đề cập đến Nikkei 225 như một chỉ số thị trường,
+          không phải một cổ phiếu đơn lẻ. Phân tích cần nói về xu hướng
+          tổng thể của thị trường Nhật Bản.
